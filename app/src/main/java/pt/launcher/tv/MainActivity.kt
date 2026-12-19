@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.app.role.RoleManager
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -151,7 +153,7 @@ class MainActivity : Activity() {
                 o.put("label", ri.loadLabel(pm).toString())
                 o.put("tv", tv.contains(p))
                 try {
-                    o.put("icon", toB64(ri.loadIcon(pm), 128))
+                    o.put("icon", toB64(ri.loadIcon(pm), 96))
                 } catch (e: Exception) {
                 }
                 arr.put(o)
@@ -203,6 +205,34 @@ class MainActivity : Activity() {
                 }
                 try {
                     startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (e2: Exception) {
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun isDefault(): Boolean {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val ri = packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+            return ri?.activityInfo?.packageName == packageName
+        }
+
+        @JavascriptInterface
+        fun setDefault() {
+            runOnUiThread {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val rm = getSystemService(RoleManager::class.java)
+                        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                            startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 1)
+                            return@runOnUiThread
+                        }
+                    }
+                    startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) {
                     try {
                         startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
